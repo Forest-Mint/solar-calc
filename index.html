@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Расчет ориентации солнечной панели</title>
+	<link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0d6efd">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            max-width: 1000px; 
+            margin: 0 auto; 
+            padding: 20px; 
+            background: #f4f7f6; 
+            color: #333; 
+        }
+        .container { 
+            background: white; 
+            padding: 25px; 
+            border-radius: 8px; 
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1); 
+        }
+        h2 { margin-top: 0; color: #2c3e50; font-size: 22px; border-bottom: 2px solid #eee; padding-bottom: 10px;}
+        .controls { 
+            display: flex; 
+            gap: 20px; 
+            align-items: flex-end;
+            margin-bottom: 25px;
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #e9ecef;
+        }
+        .input-group { display: flex; flex-direction: column; gap: 5px; }
+        label { font-size: 13px; font-weight: 600; color: #555; }
+        input { 
+            padding: 8px 12px; 
+            border: 1px solid #ccd0d5; 
+            border-radius: 4px; 
+            font-size: 15px; 
+        }
+        button { 
+            padding: 9px 20px; 
+            background: #0d6efd; 
+            color: white; 
+            border: none; 
+            border-radius: 4px; 
+            cursor: pointer; 
+            font-size: 15px; 
+            font-weight: 600;
+        }
+        button:hover { background: #0b5ed7; }
+        
+        .layout {
+            display: flex;
+            gap: 25px;
+            flex-wrap: wrap;
+        }
+        .graph-section {
+            flex: 2;
+            min-width: 500px;
+        }
+        .info-section {
+            flex: 1;
+            min-width: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        /* Оформление графической части */
+        .canvas-wrapper {
+            position: relative;
+            background: #fff;
+            padding: 20px 20px 40px 50px;
+            border: 1px solid #eee;
+            border-radius: 6px;
+        }
+        canvas { 
+            width: 100%; 
+            height: auto; 
+            background: #000; 
+            display: block;
+            border: 1px solid #333;
+        }
+        
+        /* Метки осей */
+        .axis-label { position: absolute; font-size: 12px; color: #666; }
+        .y-label { left: 10px; transform: translateY(-50%); }
+        .x-label { bottom: 15px; transform: translateX(-50%); }
+        
+        .y-title { 
+            position: absolute; 
+            left: -15px; /* Сдвинули левее за пределы графика */
+            top: 50%; 
+            transform: rotate(-90deg) translateY(-50%); 
+            font-size: 13px; 
+            font-weight: bold;
+            color: #ffff;
+        }
+        .x-title { 
+            position: absolute; 
+            bottom: -5px; 
+            left: 50%; 
+            transform: translateX(-50%); 
+            font-size: 13px; 
+            font-weight: bold;
+        }
+
+        /* Шкала цветов */
+        .colorbar-container {
+            margin-top: 25px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 12px;
+        }
+        .colorbar {
+            flex-grow: 1;
+            height: 15px;
+            background: linear-gradient(to right, rgb(10,10,30), rgb(0,0,255), rgb(255,0,0), rgb(255,255,0));
+            border: 1px solid #999;
+            border-radius: 3px;
+        }
+
+        /* Блоки с текстом */
+        .box {
+            padding: 15px; 
+            border-radius: 6px;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .results-box { background: #e7f1ff; border: 1px solid #b6d4fe; color: #084298; }
+        .debug-box { background: #f8f9fa; border: 1px solid #ddd; color: #444; font-family: monospace; font-size: 13px;}
+        .error-box { background: #f8d7da; border: 1px solid #f5c2c7; color: #842029; }
+        
+        .box h3 { margin: 0 0 10px 0; font-size: 15px; color: inherit; }
+        .val { font-weight: bold; color: #000; }
+
+        /* Адаптация только для телефонов */
+        @media (max-width: 650px) {
+            body {
+                padding: 10px;
+            }
+            .container {
+                padding: 15px;
+            }
+            h2 {
+                font-size: 18px;
+                margin-bottom: 15px;
+            }
+            .controls {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 12px;
+                padding: 12px;
+                margin-bottom: 18px;
+            }
+            .controls input,
+            .controls button {
+                width: 100%;
+                box-sizing: border-box;
+                font-size: 16px;
+            }
+            .layout {
+                gap: 15px;
+            }
+            .graph-section,
+            .info-section {
+                min-width: 0;
+                width: 100%;
+                flex: none;
+            }
+            .canvas-wrapper {
+                padding: 15px 12px 35px 46px;
+            }
+            .axis-label {
+                font-size: 10px;
+            }
+            .y-label {
+                left: 8px;
+            }
+            /* Ровняем метки оси Y на узком экране, чтобы -45° и -90° не наезжали друг на друга */
+            .canvas-wrapper > .y-label:nth-child(2) { top: 18px !important; }
+            .canvas-wrapper > .y-label:nth-child(3) { top: 30% !important; }
+            .canvas-wrapper > .y-label:nth-child(4) { top: 46% !important; }
+            .canvas-wrapper > .y-label:nth-child(5) { top: 63% !important; }
+            .canvas-wrapper > .y-label:nth-child(6) { top: calc(100% - 38px) !important; bottom: auto !important; }
+
+            .y-title {
+                font-size: 9px;
+                left: 58px;
+                top: calc(50% - 10px);
+                transform: translate(-50%, -50%) rotate(-90deg);
+                white-space: nowrap;
+                text-shadow: 0 0 3px rgba(0, 0, 0, 0.85);
+                z-index: 2;
+            }
+            .x-title {
+                font-size: 11px;
+                bottom: 0;
+            }
+            .colorbar-container {
+                margin-top: 15px;
+                font-size: 11px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Оптимизация ориентации солнечной панели (г. Москва)</h2>
+    
+    <div class="controls">
+        <div class="input-group">
+            <label>Дата:</label>
+            <input type="date" id="dateInput" value="2027-01-10">
+        </div>
+        <div class="input-group">
+            <label>Время (чч:мм):</label>
+            <input type="time" id="timeInput" value="10:00">
+        </div>
+        <button onclick="calculateAndDraw()">Выполнить расчет</button>
+    </div>
+
+    <div class="layout">
+        <div class="graph-section">
+            <div class="canvas-wrapper">
+                <div class="y-title">Угол наклона β (градусы)</div>
+                <!-- Метки оси Y -->
+                <div class="axis-label y-label" style="top: 20px;">90°</div>
+                <div class="axis-label y-label" style="top: 25%;">45°</div>
+                <div class="axis-label y-label" style="top: 50%;">0°</div>
+                <div class="axis-label y-label" style="top: 75%;">-45°</div>
+                <div class="axis-label y-label" style="bottom: 40px;">-90°</div>
+                
+                <canvas id="heatMap" width="360" height="180"></canvas>
+                
+                <!-- Метки оси X -->
+                <div class="axis-label x-label" style="left: 50px;">0°</div>
+                <div class="axis-label x-label" style="left: 25%;">90°</div>
+                <div class="axis-label x-label" style="left: 50%;">180°</div>
+                <div class="axis-label x-label" style="left: 75%;">270°</div>
+                <div class="axis-label x-label" style="right: 5px;">360°</div>
+                <div class="x-title">Азимут γ (градусы)</div>
+            </div>
+
+            <div class="colorbar-container">
+                <span>0 Вт/м²</span>
+                <div class="colorbar"></div>
+                <span>1360 Вт/м²</span>
+            </div>
+        </div>
+
+        <div class="info-section">
+            <div id="resultBox" class="box results-box" style="display: none;"></div>
+            <div id="debugBox" class="box debug-box" style="display: none;"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const I0 = 1360; 
+    const PHI_DEG = 55.75; 
+    const PHI = PHI_DEG * Math.PI / 180;
+    const OMEGA = 7.272205216e-5; // Угловая скорость вращения Земли (рад/с)
+
+    function getDayOfYear(date) {
+        const start = new Date(date.getFullYear(), 0, 0);
+        const diff = date - start + (start.getTimezoneOffset() - date.getTimezoneOffset()) * 60 * 1000;
+        return Math.floor(diff / (1000 * 60 * 60 * 24));
+    }
+
+    function getHeatmapColor(value, maxVal) {
+        if (value <= 0) return [10, 10, 30]; 
+        const ratio = value / I0;
+        const r = Math.min(255, Math.floor(255 * ratio * 2));
+        const g = Math.min(255, Math.floor(255 * (ratio * 1.5 - 0.5)));
+        const b = Math.min(255, Math.floor(255 * (1 - ratio * 2)));
+        return [r, g, b];
+    }
+
+    function calculateAndDraw() {
+        const dateStr = document.getElementById('dateInput').value;
+        const timeStr = document.getElementById('timeInput').value;
+        const resultBox = document.getElementById('resultBox');
+        const debugBox = document.getElementById('debugBox');
+        const canvas = document.getElementById('heatMap');
+        const ctx = canvas.getContext('2d');
+        
+        if (!dateStr || !timeStr) return;
+
+        const dateObj = new Date(dateStr);
+        const n = getDayOfYear(dateObj);
+        
+        // Переводим время t в секунды относительно истинного полудня (12:00)
+        const [hours, minutes] = timeStr.split(':').map(Number);
+        const t_sec = ((hours - 12) * 3600) + (minutes * 60); 
+
+        const deltaArg = 9.677419e-1 * n - 77.419354;
+        const deltaDeg = 23.5 * Math.sin(deltaArg * Math.PI / 180);
+        const delta = deltaDeg * Math.PI / 180;
+
+        let tcCos = (1.483475e-2 + Math.sin(PHI) * Math.sin(delta)) / (Math.cos(PHI) * Math.cos(delta));
+        tcCos = Math.max(-1, Math.min(1, tcCos)); 
+        
+        // Расчет tc в секундах по формуле с ω в рад/с
+        const tc_sec = (1 / OMEGA) * Math.acos(tcCos);
+        const tc_hours = tc_sec / 3600;
+
+        // Часовой угол ωt в радианах
+        const wt = OMEGA * t_sec;
+
+        const sunrise = 12 - tc_hours;
+        const sunset = 12 + tc_hours;
+        
+        debugBox.style.display = 'block';
+        debugBox.innerHTML = `
+            <h3>Промежуточные данные:</h3>
+            День года (n): <span class="val">${n}</span><br>
+            Склонение (δ): <span class="val">${deltaDeg.toFixed(2)}°</span><br>
+            Часовой угол (ωt): <span class="val">${(wt * 180 / Math.PI).toFixed(2)}°</span><br>
+            Время t_c: <span class="val">${Math.round(tc_sec)} с</span><br>
+            Время восхода: <span class="val">${Math.floor(sunrise)}:${String(Math.round((sunrise%1)*60)).padStart(2,'0')}</span><br>
+            Время захода: <span class="val">${Math.floor(sunset)}:${String(Math.round((sunset%1)*60)).padStart(2,'0')}</span>
+        `;
+
+        if (Math.abs(t_sec) > tc_sec) {
+            resultBox.style.display = 'block';
+            resultBox.className = 'box error-box';
+            resultBox.innerHTML = `<strong>Солнце за горизонтом!</strong><br>Прямая радиация отсутствует.`;
+            ctx.fillStyle = '#0a0a1e';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            return;
+        }
+
+        const c1 = Math.sin(PHI) * Math.cos(delta) * Math.cos(wt) - Math.cos(PHI) * Math.sin(delta);
+        const c2 = -Math.cos(delta) * Math.sin(wt);
+        const c3 = Math.cos(PHI) * Math.cos(delta) * Math.cos(wt) + Math.sin(PHI) * Math.sin(delta);
+
+        const imgData = ctx.createImageData(360, 180);
+        let maxI = -1;
+        let optGamma = 0;
+        let optBeta = 0;
+
+        for (let y = 0; y < 180; y++) {
+            const beta = (y - 90) * Math.PI / 180;
+            const sinBeta = Math.sin(beta);
+            const cosBeta = Math.cos(beta);
+
+            for (let x = 0; x < 360; x++) {
+                const gamma = x * Math.PI / 180;
+                let I = I0 * ((c1 * Math.cos(gamma) + c2 * Math.sin(gamma)) * sinBeta + c3 * cosBeta);
+                
+                if (I > maxI) {
+                    maxI = I;
+                    optGamma = x;
+                    optBeta = y - 90;
+                }
+                
+                const drawY = 179 - y; 
+                const idx = (drawY * 360 + x) * 4;
+                const [r, g, b] = getHeatmapColor(I, I0);
+                imgData.data[idx] = r;
+                imgData.data[idx+1] = g;
+                imgData.data[idx+2] = b;
+                imgData.data[idx+3] = 255; 
+            }
+        }
+        ctx.putImageData(imgData, 0, 0);
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        for(let i = 45; i < 360; i += 45) { ctx.moveTo(i, 0); ctx.lineTo(i, 180); }
+        for(let i = 45; i < 180; i += 45) { ctx.moveTo(0, i); ctx.lineTo(360, i); }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle = '#00FF00';
+        ctx.lineWidth = 2;
+        const markerY = 179 - (optBeta + 90);
+        ctx.beginPath();
+        ctx.moveTo(optGamma - 8, markerY);
+        ctx.lineTo(optGamma + 8, markerY);
+        ctx.moveTo(optGamma, markerY - 8);
+        ctx.lineTo(optGamma, markerY + 8);
+        ctx.stroke();
+
+        resultBox.style.display = 'block';
+        resultBox.className = 'box results-box';
+        resultBox.innerHTML = `
+            <h3>Оптимальное положение:</h3>
+            Азимут (γ): <span class="val">${optGamma}°</span><br>
+            Угол наклона (β): <span class="val">${optBeta}°</span><br>
+            Интенсивность (I): <span class="val">${Math.max(0, maxI).toFixed(1)} Вт/м²</span>
+        `;
+    }
+
+    window.onload = calculateAndDraw;
+</script>
+<script>
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./sw.js');
+        });
+    }
+</script>
+</body>
+</html>
